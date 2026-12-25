@@ -1,0 +1,6 @@
+{
+  "name": "PUML Studio",
+  "description": "Offline local PlantUML diagram generator built with pure TypeScript and React. Create, preview, manage local directory files, and export diagrams to PNG or SVG without internet.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
