@@ -187,9 +187,8 @@ The container already runs as the non-root `nginx` user and listens on unprivile
 ## Credits & Traffic
 
 - **Supported by:** Google AI
-- **Auditor:** mandor888
+- **Auditor:** Ergi
 - **Repository License:** Apache License 2.0
 
-![Visitor Count](https://visitor-badge.laobi.icu/badge?page_id=your-username.puml-studio)
-
-> **Note for offline staging:** The visitor badge above is only loaded by GitHub when viewing this `README.md` online. Replace `your-username.puml-studio` with your GitHub repository ID to track your own traffic. The PUML Studio web application itself makes **zero** external network requests at runtime.
+---
+[![Visitor Traffic](https://api.visitorbadge.io/api/combined?path=yuharsenergi.gummyfrog&label=VISITOR%20TRAFFIC&countColor=2563eb)](https://visitorbadge.io)
