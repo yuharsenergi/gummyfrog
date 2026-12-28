@@ -5,18 +5,22 @@ import {
   FileDown,
   FolderOpen,
   ImageDown,
+  Info,
   Moon,
   PanelLeftOpen,
   Save,
+  Settings,
   Sun,
   Upload,
 } from 'lucide-react';
+import { AboutModal } from './components/AboutModal';
 import { CodeEditor } from './components/CodeEditor';
 import { ConfirmModal } from './components/ConfirmModal';
 import { FileSidebar } from './components/FileSidebar';
 import { PreviewCanvas } from './components/PreviewCanvas';
+import { SettingsModal } from './components/SettingsModal';
 import { SyntaxGuideModal } from './components/SyntaxGuideModal';
-import type { DiagramCollection, DiagramThemeId, WorkspaceFile } from './types/plantuml';
+import type { DiagramCollection, WorkspaceFile } from './types/plantuml';
 import {
   buildAllCollectionsBundle,
   buildSingleCollectionBundle,
@@ -47,8 +51,10 @@ import {
   DIAGRAM_TEMPLATES,
   type DiagramTemplate,
 } from './utils/plantumlTemplates';
-import { DIAGRAM_THEME_LIST, DIAGRAM_THEMES } from './utils/plantumlThemes';
+import { DIAGRAM_THEMES } from './utils/plantumlThemes';
 import {
+  clearAllSessionStorage,
+  clearBackupStorage,
   DEFAULT_SESSION_PREFS,
   formatCacheTime,
   loadSessionBackup,
@@ -59,6 +65,7 @@ import {
   type SessionViewMode,
   type WorkspaceSession,
 } from './utils/sessionStorage';
+import { applyUiThemeToRoot, getUiThemePreset } from './utils/uiThemes';
 
 type ViewMode = SessionViewMode;
 type MobileTab = 'editor' | 'preview';
@@ -103,6 +110,8 @@ export default function App() {
   );
   const [hasBackup, setHasBackup] = useState<boolean>(() => Boolean(loadSessionBackup()));
   const [guideOpen, setGuideOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [fileToDelete, setFileToDelete] = useState<WorkspaceFile | null>(null);
   const [collectionToDelete, setCollectionToDelete] = useState<DiagramCollection | null>(null);
   const [focusLine, setFocusLine] = useState<number | null>(null);
@@ -157,15 +166,10 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [mobileDrawerOpen]);
 
-  // Sync Tailwind dark class on <html>
+  // Sync Tailwind dark class, UI preset surface tokens, and accent variables on <html>
   useEffect(() => {
-    const root = document.documentElement;
-    if (prefs.uiTheme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-  }, [prefs.uiTheme]);
+    applyUiThemeToRoot(prefs.themePreset, prefs.accentColor);
+  }, [prefs.themePreset, prefs.accentColor]);
 
   // Automatically cache full workspace session in browser localStorage
   useEffect(() => {
@@ -306,6 +310,54 @@ Service --> User : Response
     setDebouncedCode(active?.content ?? '');
     setLastCachedAt(snapshot.savedAt);
     showNotice(`Restored session (${formatCacheTime(snapshot.savedAt)}).`, 'ok');
+  }, [showNotice]);
+
+  const handleUpdatePrefs = useCallback((patch: Partial<SessionPrefs>) => {
+    setPrefs((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const handleResetThemeDefaults = useCallback(() => {
+    setPrefs((prev) => ({
+      ...DEFAULT_SESSION_PREFS,
+      sidebarOpen: prev.sidebarOpen,
+      pngScale: prev.pngScale,
+      transparentBg: prev.transparentBg,
+    }));
+    showNotice('Theme and editor preferences reset to defaults.', 'info');
+  }, [showNotice]);
+
+  const handleClearSavedTabs = useCallback(() => {
+    clearBackupStorage();
+    const freshCollections = createInitialCollections();
+    const freshFiles = createInitialWorkspaceFiles();
+    fileHandlesRef.current.clear();
+    dirHandleRef.current = null;
+    setLinkedFolderName(null);
+    setCollections(freshCollections);
+    setFiles(freshFiles);
+    setActiveFileId(freshFiles[0]?.id ?? '');
+    setDebouncedCode(freshFiles[0]?.content ?? '');
+    setHasBackup(false);
+    setSettingsOpen(false);
+    showNotice('Cleared saved tabs. Theme preferences preserved.', 'ok');
+  }, [showNotice]);
+
+  const handleResetAll = useCallback(() => {
+    clearAllSessionStorage();
+    const freshCollections = createInitialCollections();
+    const freshFiles = createInitialWorkspaceFiles();
+    fileHandlesRef.current.clear();
+    dirHandleRef.current = null;
+    setLinkedFolderName(null);
+    setCollections(freshCollections);
+    setFiles(freshFiles);
+    setActiveFileId(freshFiles[0]?.id ?? '');
+    setDebouncedCode(freshFiles[0]?.content ?? '');
+    setViewMode('split');
+    setPrefs(DEFAULT_SESSION_PREFS);
+    setHasBackup(false);
+    setSettingsOpen(false);
+    showNotice('Reset all local workspace data and preferences.', 'info');
   }, [showNotice]);
 
   /* -------------------------- Collection Operations -------------------------- */
@@ -862,6 +914,15 @@ Service --> User : Response
             <span className="hidden sm:inline -mr-0.5">Export</span>
             <span>PNG</span>
           </button>
+          <button
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            className="p-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 transition-colors shrink-0 cursor-pointer"
+            aria-label="Open settings"
+            title="Settings"
+          >
+            <Settings className="w-4 h-4" aria-hidden="true" />
+          </button>
         </div>
       </header>
 
@@ -914,7 +975,7 @@ Service --> User : Response
           )}
         </div>
 
-        {/* Right: Template, Theme, PNG Scale, Guide, UI Mode */}
+        {/* Right: Template, PNG Scale, Guide, About, UI Mode */}
         <div className="flex items-center gap-2 shrink-0">
           <label className="sr-only" htmlFor="template-select">
             Select diagram template
@@ -934,24 +995,6 @@ Service --> User : Response
             {DIAGRAM_TEMPLATES.map((tpl) => (
               <option key={tpl.id} value={tpl.id}>
                 {tpl.name}
-              </option>
-            ))}
-          </select>
-
-          <label className="sr-only" htmlFor="diagram-theme-select">
-            Diagram theme
-          </label>
-          <select
-            id="diagram-theme-select"
-            value={prefs.diagramTheme}
-            onChange={(e) =>
-              setPrefs((p) => ({ ...p, diagramTheme: e.target.value as DiagramThemeId }))
-            }
-            className="px-2.5 py-1 text-xs font-medium rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 cursor-pointer"
-          >
-            {DIAGRAM_THEME_LIST.map((t) => (
-              <option key={t.id} value={t.id}>
-                Theme: {t.name}
               </option>
             ))}
           </select>
@@ -984,8 +1027,26 @@ Service --> User : Response
 
           <button
             type="button"
+            onClick={() => setAboutOpen(true)}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md text-slate-700 dark:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            title="About PUML Studio"
+          >
+            <Info className="w-3.5 h-3.5" aria-hidden="true" />
+            About
+          </button>
+
+          <button
+            type="button"
             onClick={() =>
-              setPrefs((p) => ({ ...p, uiTheme: p.uiTheme === 'light' ? 'dark' : 'light' }))
+              setPrefs((p) => {
+                const current = getUiThemePreset(p.themePreset);
+                const nextMode = current.mode === 'dark' ? 'light' : 'dark';
+                return {
+                  ...p,
+                  uiTheme: nextMode,
+                  themePreset: nextMode === 'dark' ? 'obsidian' : 'paper',
+                };
+              })
             }
             className="p-1.5 rounded-md text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition-colors cursor-pointer"
             aria-label={isDarkUi ? 'Switch to light mode' : 'Switch to dark mode'}
@@ -1111,6 +1172,11 @@ Service --> User : Response
               diagnostics={renderResult.diagnostics}
               focusLine={focusLine}
               onFocusLineHandled={() => setFocusLine(null)}
+              fontSize={prefs.editorFontSize}
+              lineHeight={prefs.editorLineHeight}
+              wordWrap={prefs.wordWrap}
+              showLineNumbers={prefs.showLineNumbers}
+              tabSize={prefs.tabSize}
             />
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center p-6 text-center bg-white dark:bg-slate-900">
@@ -1180,6 +1246,18 @@ Service --> User : Response
         open={guideOpen}
         onClose={() => setGuideOpen(false)}
         onUseTemplate={handleApplyTemplate}
+      />
+      <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
+      <SettingsModal
+        open={settingsOpen}
+        prefs={prefs}
+        fileCount={files.length}
+        collectionCount={collections.length}
+        onClose={() => setSettingsOpen(false)}
+        onUpdatePrefs={handleUpdatePrefs}
+        onResetThemeDefaults={handleResetThemeDefaults}
+        onClearSavedTabs={handleClearSavedTabs}
+        onResetAll={handleResetAll}
       />
       <ConfirmModal
         open={Boolean(fileToDelete)}

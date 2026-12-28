@@ -9,6 +9,11 @@ interface CodeEditorProps {
   diagnostics: DiagramDiagnostic[];
   focusLine?: number | null;
   onFocusLineHandled?: () => void;
+  fontSize?: number;
+  lineHeight?: number;
+  wordWrap?: boolean;
+  showLineNumbers?: boolean;
+  tabSize?: 2 | 4;
 }
 
 const TOKEN_CLASSES: Record<TokenKind, string> = {
@@ -30,11 +35,19 @@ export function CodeEditor({
   diagnostics,
   focusLine,
   onFocusLineHandled,
+  fontSize = 13,
+  lineHeight = 1.65,
+  wordWrap = false,
+  showLineNumbers = true,
+  tabSize = 2,
 }: CodeEditorProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const preRef = useRef<HTMLPreElement>(null);
   const gutterRef = useRef<HTMLDivElement>(null);
   const [cursor, setCursor] = useState({ line: 1, col: 1 });
+
+  const lineHeightPx = Math.max(16, Math.round(fontSize * lineHeight));
+  const gutterVisible = showLineNumbers && !wordWrap;
 
   const lines = useMemo(() => value.split('\n'), [value]);
 
@@ -78,8 +91,7 @@ export function CodeEditor({
     if (!focusLine || focusLine < 1) return;
     const ta = textareaRef.current;
     if (!ta) return;
-    const lineHeight = 22;
-    const targetScroll = Math.max(0, (focusLine - 3) * lineHeight);
+    const targetScroll = Math.max(0, (focusLine - 3) * lineHeightPx);
     ta.scrollTop = targetScroll;
     syncScroll();
     // Place caret at start of target line
@@ -91,7 +103,7 @@ export function CodeEditor({
     ta.setSelectionRange(offset, offset);
     setCursor({ line: focusLine, col: 1 });
     onFocusLineHandled?.();
-  }, [focusLine, lines, onFocusLineHandled]);
+  }, [focusLine, lineHeightPx, lines, onFocusLineHandled]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
@@ -104,54 +116,70 @@ export function CodeEditor({
       const ta = e.currentTarget;
       const start = ta.selectionStart;
       const end = ta.selectionEnd;
-      const next = value.slice(0, start) + '  ' + value.slice(end);
+      const spaces = ' '.repeat(tabSize);
+      const next = value.slice(0, start) + spaces + value.slice(end);
       onChange(next);
       window.requestAnimationFrame(() => {
-        ta.selectionStart = ta.selectionEnd = start + 2;
+        ta.selectionStart = ta.selectionEnd = start + tabSize;
         updateCursor();
       });
     }
   };
 
+  const editorMetricsStyle = {
+    fontSize: `${fontSize}px`,
+    lineHeight: `${lineHeightPx}px`,
+    tabSize,
+  };
+
+  const wrapClass = wordWrap ? 'whitespace-pre-wrap break-words' : 'whitespace-pre';
+
   return (
     <div className="flex flex-col h-full min-h-0 bg-white dark:bg-slate-900">
-      <div className="flex-1 min-h-0 relative flex overflow-hidden font-mono text-[13px] leading-[22px] [font-variant-ligatures:none] [font-feature-settings:'liga'_0,'calt'_0]">
+      <div
+        style={editorMetricsStyle}
+        className="flex-1 min-h-0 relative flex overflow-hidden font-mono [font-variant-ligatures:none] [font-feature-settings:'liga'_0,'calt'_0]"
+      >
         {/* Line Numbers Gutter */}
-        <div
-          ref={gutterRef}
-          aria-hidden="true"
-          className="select-none shrink-0 w-12 py-4 pr-2.5 text-right bg-slate-50/80 dark:bg-slate-950/60 border-r border-slate-200 dark:border-slate-800 overflow-hidden tabular-nums"
-        >
-          {lines.map((_, idx) => {
-            const lineNo = idx + 1;
-            const diag = diagByLine.get(lineNo);
-            const isActive = cursor.line === lineNo;
-            return (
-              <div
-                key={lineNo}
-                className={`h-[22px] text-[12px] ${
-                  diag?.level === 'error'
-                    ? 'text-rose-600 dark:text-rose-400 font-semibold'
-                    : diag?.level === 'warning'
-                    ? 'text-amber-600 dark:text-amber-400 font-semibold'
-                    : isActive
-                    ? 'text-slate-900 dark:text-slate-100 font-medium'
-                    : 'text-slate-400 dark:text-slate-600'
-                }`}
-                title={diag?.message}
-              >
-                {lineNo}
-              </div>
-            );
-          })}
-        </div>
+        {gutterVisible && (
+          <div
+            ref={gutterRef}
+            aria-hidden="true"
+            className="select-none shrink-0 w-12 py-4 pr-2.5 text-right bg-slate-50/80 dark:bg-slate-950/60 border-r border-slate-200 dark:border-slate-800 overflow-hidden tabular-nums"
+          >
+            {lines.map((_, idx) => {
+              const lineNo = idx + 1;
+              const diag = diagByLine.get(lineNo);
+              const isActive = cursor.line === lineNo;
+              return (
+                <div
+                  key={lineNo}
+                  style={{ height: `${lineHeightPx}px`, fontSize: `${Math.max(10.5, fontSize - 1)}px` }}
+                  className={
+                    diag?.level === 'error'
+                      ? 'text-rose-600 dark:text-rose-400 font-semibold'
+                      : diag?.level === 'warning'
+                      ? 'text-amber-600 dark:text-amber-400 font-semibold'
+                      : isActive
+                      ? 'text-slate-900 dark:text-slate-100 font-medium'
+                      : 'text-slate-400 dark:text-slate-600'
+                  }
+                  title={diag?.message}
+                >
+                  {lineNo}
+                </div>
+              );
+            })}
+          </div>
+        )}
 
         {/* Highlighted Overlay + Editable Textarea */}
         <div className="relative flex-1 min-w-0 h-full overflow-hidden">
           <pre
             ref={preRef}
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 m-0 py-4 px-4 overflow-hidden whitespace-pre font-mono text-[13px] leading-[22px]"
+            style={editorMetricsStyle}
+            className={`pointer-events-none absolute inset-0 m-0 py-4 px-4 overflow-hidden font-mono ${wrapClass}`}
           >
             {tokenizedLines.map((tokens, idx) => {
               const lineNo = idx + 1;
@@ -159,7 +187,8 @@ export function CodeEditor({
               return (
                 <div
                   key={lineNo}
-                  className={`h-[22px] ${
+                  style={wordWrap ? { minHeight: `${lineHeightPx}px` } : { height: `${lineHeightPx}px` }}
+                  className={
                     diag?.level === 'error'
                       ? 'bg-rose-500/10'
                       : diag?.level === 'warning'
@@ -167,7 +196,7 @@ export function CodeEditor({
                       : cursor.line === lineNo
                       ? 'bg-slate-100/80 dark:bg-slate-800/40'
                       : ''
-                  }`}
+                  }
                 >
                   {tokens.length === 0 ? (
                     '\u200B'
@@ -200,8 +229,9 @@ export function CodeEditor({
             autoCapitalize="off"
             autoComplete="off"
             autoCorrect="off"
-            wrap="off"
-            className="absolute inset-0 w-full h-full resize-none border-0 bg-transparent py-4 px-4 font-mono text-[13px] leading-[22px] text-transparent caret-slate-900 dark:caret-teal-300 selection:bg-teal-500/25 whitespace-pre overflow-auto focus:outline-none"
+            wrap={wordWrap ? 'soft' : 'off'}
+            style={editorMetricsStyle}
+            className={`absolute inset-0 w-full h-full resize-none border-0 bg-transparent py-4 px-4 font-mono text-transparent caret-slate-900 dark:caret-teal-300 selection:bg-teal-500/25 ${wrapClass} overflow-auto focus:outline-none`}
           />
         </div>
       </div>

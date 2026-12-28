@@ -33,9 +33,18 @@
   select:focus-visible,
   textarea:focus-visible,
   a:focus-visible {
-    outline: 2px solid rgb(15 118 110 / 0.7);
+    outline: 2px solid color-mix(in srgb, var(--accent-main, #0f766e) 75%, transparent);
     outline-offset: 2px;
   }
+}
+
+:root {
+  --accent-main: #0f766e;
+  --accent-hover: #115e59;
+  --accent-bright: #2dd4bf;
+  --app-paper: #ffffff;
+  --app-grid-bg: #f4f6f8;
+  --app-grid-dot: #cbd5e1;
 }
 
 .dark button:focus-visible,
@@ -43,20 +52,35 @@
 .dark select:focus-visible,
 .dark textarea:focus-visible,
 .dark a:focus-visible {
-  outline-color: rgb(45 212 191 / 0.8);
+  outline-color: color-mix(in srgb, var(--accent-bright, #2dd4bf) 80%, transparent);
+}
+
+/* Light theme preset paper tint */
+html[data-ui-preset="linen"] .bg-white,
+html[data-ui-preset="mist"] .bg-white {
+  background-color: var(--app-paper);
 }
 
 /* Subtle dot drafting grid for preview canvas */
 .drafting-grid-light {
-  background-color: #f4f6f8;
-  background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+  background-color: var(--app-grid-bg, #f4f6f8);
+  background-image: radial-gradient(var(--app-grid-dot, #cbd5e1) 1px, transparent 1px);
   background-size: 20px 20px;
 }
 
 .drafting-grid-dark {
-  background-color: #0b1120;
-  background-image: radial-gradient(#1e293b 1px, transparent 1px);
+  background-color: var(--app-grid-bg, #0b1120);
+  background-image: radial-gradient(var(--app-grid-dot, #1e293b) 1px, transparent 1px);
   background-size: 20px 20px;
+}
+
+/* Accent-tinted range sliders in Settings modal */
+.puml-range {
+  accent-color: var(--accent-main, #0f766e);
+}
+
+.dark .puml-range {
+  accent-color: var(--accent-bright, #2dd4bf);
 }
 
 /* Custom thin scrollbars */

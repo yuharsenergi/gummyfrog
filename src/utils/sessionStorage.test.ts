@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   BACKUP_STORAGE_KEY,
+  clearAllSessionStorage,
+  clearBackupStorage,
   DEFAULT_SESSION_PREFS,
   formatCacheTime,
   getDiagramTypeTag,
@@ -151,4 +153,105 @@ test('getDiagramTypeTag classifies PlantUML diagram snippets accurately', () => 
   assert.equal(getDiagramTypeTag('@startuml\nactor User\nusecase "Login" as UC1\n@enduml').label, 'USE');
   assert.equal(getDiagramTypeTag('@startuml\npackage "Core" {\n[API]\n}\n@enduml').label, 'CMP');
   assert.equal(getDiagramTypeTag('@startuml\nactor User\nUser -> API: Login\n@enduml').label, 'SEQ');
+});
+
+test('normalizeSession clamps editor metrics and falls back on invalid theme or accent', () => {
+  const store = createMemoryStorage();
+  store.setItem(
+    SESSION_STORAGE_KEY,
+    JSON.stringify({
+      version: 1,
+      savedAt: 1000,
+      collections: [{ id: 'c1', name: 'Main', collapsed: false, source: 'workspace', createdAt: 1 }],
+      files: [
+        {
+          id: 'f1',
+          name: 'demo.puml',
+          path: 'Main/demo.puml',
+          content: '@startuml\n@enduml',
+          savedContent: '@startuml\n@enduml',
+          updatedAt: 1,
+          source: 'workspace',
+          collectionId: 'c1',
+        },
+      ],
+      activeFileId: 'f1',
+      viewMode: 'split',
+      prefs: {
+        uiTheme: 'dark',
+        themePreset: 'unknown-preset',
+        accentColor: 'neon-pink',
+        editorFontSize: 99,
+        editorLineHeight: 0.5,
+        wordWrap: true,
+        showLineNumbers: false,
+        tabSize: 4,
+      },
+    })
+  );
+
+  const loaded = loadWorkspaceSession(store);
+  assert.ok(loaded);
+  assert.equal(loaded.prefs.themePreset, 'obsidian');
+  assert.equal(loaded.prefs.accentColor, 'teal');
+  assert.equal(loaded.prefs.editorFontSize, 20);
+  assert.equal(loaded.prefs.editorLineHeight, 1.25);
+  assert.equal(loaded.prefs.wordWrap, true);
+  assert.equal(loaded.prefs.showLineNumbers, false);
+  assert.equal(loaded.prefs.tabSize, 4);
+});
+
+test('clearBackupStorage removes only backup while clearAllSessionStorage wipes everything', () => {
+  const store = createMemoryStorage();
+  const payload = {
+    collections: [{ id: 'c1', name: 'Core', collapsed: false, source: 'workspace' as const, createdAt: 1 }],
+    files: [
+      {
+        id: 'f1',
+        name: 'a.puml',
+        path: 'Core/a.puml',
+        content: '@startuml\n@enduml',
+        savedContent: '@startuml\n@enduml',
+        updatedAt: 1,
+        source: 'workspace' as const,
+        collectionId: 'c1',
+      },
+    ],
+    activeFileId: 'f1',
+    viewMode: 'split' as const,
+    prefs: { ...DEFAULT_SESSION_PREFS, themePreset: 'midnight' as const, accentColor: 'indigo' as const },
+  };
+  saveWorkspaceSession(payload, store);
+  saveSessionBackup(payload, store);
+  store.setItem('puml-studio-prefs-v2', '{}');
+
+  clearBackupStorage(store);
+  assert.equal(store.getItem(BACKUP_STORAGE_KEY), null);
+  assert.ok(store.getItem(SESSION_STORAGE_KEY));
+
+  clearAllSessionStorage(store);
+  assert.equal(store.getItem(SESSION_STORAGE_KEY), null);
+  assert.equal(store.getItem(BACKUP_STORAGE_KEY), null);
+  assert.equal(store.getItem('puml-studio-prefs-v2'), null);
+});
+
+test('empty v1 session still persists user theme and accent preferences', () => {
+  const store = createMemoryStorage();
+  saveWorkspaceSession(
+    {
+      collections: [],
+      files: [],
+      activeFileId: '',
+      viewMode: 'split',
+      prefs: { ...DEFAULT_SESSION_PREFS, uiTheme: 'dark', themePreset: 'forest', accentColor: 'emerald' },
+    },
+    store
+  );
+
+  const loaded = loadWorkspaceSession(store);
+  assert.ok(loaded);
+  assert.equal(loaded.collections.length, 0);
+  assert.equal(loaded.files.length, 0);
+  assert.equal(loaded.prefs.themePreset, 'forest');
+  assert.equal(loaded.prefs.accentColor, 'emerald');
 });

@@ -273,41 +273,9 @@ title PUML Studio Roadmap
 ];
 
 export function createInitialCollections(): DiagramCollection[] {
-  const now = Date.now();
-  return [
-    {
-      id: 'col-core',
-      name: 'Auth & Workflows',
-      collapsed: false,
-      createdAt: now - 120_000,
-      source: 'workspace',
-    },
-    {
-      id: 'col-architecture',
-      name: 'Architecture & Models',
-      collapsed: false,
-      createdAt: now - 60_000,
-      source: 'workspace',
-    },
-  ];
+  return [];
 }
 
 export function createInitialWorkspaceFiles(): WorkspaceFile[] {
-  const now = Date.now();
-  const entries = [
-    { tpl: DIAGRAM_TEMPLATES[0], colId: 'col-core', colName: 'Auth & Workflows' },
-    { tpl: DIAGRAM_TEMPLATES[1], colId: 'col-core', colName: 'Auth & Workflows' },
-    { tpl: DIAGRAM_TEMPLATES[2], colId: 'col-architecture', colName: 'Architecture & Models' },
-    { tpl: DIAGRAM_TEMPLATES[4], colId: 'col-architecture', colName: 'Architecture & Models' },
-  ];
-  return entries.map(({ tpl, colId, colName }, idx) => ({
-    id: `tpl-${tpl.id}`,
-    name: tpl.filename,
-    path: `${colName}/${tpl.filename}`,
-    content: tpl.code,
-    savedContent: tpl.code,
-    updatedAt: now - idx * 60_000,
-    source: 'workspace' as const,
-    collectionId: colId,
-  }));
+  return [];
 }

@@ -63,7 +63,7 @@ export function FileSidebar({
   onOpenSample,
 }: FileSidebarProps) {
   const [search, setSearch] = useState('');
-  const [samplesOpen, setSamplesOpen] = useState(true);
+  const [samplesOpen, setSamplesOpen] = useState(false);
   const [editingFileId, setEditingFileId] = useState<string | null>(null);
   const [draftFileName, setDraftFileName] = useState('');
   const [editingColId, setEditingColId] = useState<string | null>(null);

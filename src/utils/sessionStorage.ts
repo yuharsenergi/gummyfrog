@@ -1,4 +1,10 @@
 import type { DiagramCollection, DiagramThemeId, WorkspaceFile } from '../types/plantuml';
+import {
+  isAccentColorId,
+  isUiThemePresetId,
+  type AccentColorId,
+  type UiThemePresetId,
+} from './uiThemes';
 
 export const SESSION_STORAGE_KEY = 'puml-studio-session-v1';
 export const BACKUP_STORAGE_KEY = 'puml-studio-session-backup-v1';
@@ -15,11 +21,18 @@ export type SessionViewMode = 'split' | 'editor' | 'preview';
 
 export interface SessionPrefs {
   uiTheme: 'light' | 'dark';
+  themePreset: UiThemePresetId;
+  accentColor: AccentColorId;
   diagramTheme: DiagramThemeId;
   pngScale: 1 | 2 | 3;
   showGrid: boolean;
   transparentBg: boolean;
   sidebarOpen: boolean;
+  editorFontSize: number;
+  editorLineHeight: number;
+  wordWrap: boolean;
+  showLineNumbers: boolean;
+  tabSize: 2 | 4;
 }
 
 export interface WorkspaceSession {
@@ -40,11 +53,18 @@ export interface StorageLike {
 
 export const DEFAULT_SESSION_PREFS: SessionPrefs = {
   uiTheme: 'light',
+  themePreset: 'paper',
+  accentColor: 'teal',
   diagramTheme: 'clean',
   pngScale: 2,
   showGrid: true,
   transparentBg: false,
   sidebarOpen: true,
+  editorFontSize: 13,
+  editorLineHeight: 1.65,
+  wordWrap: false,
+  showLineNumbers: true,
+  tabSize: 2,
 };
 
 function getDefaultStorage(): StorageLike | null {
@@ -92,11 +112,31 @@ function normalizeSession(raw: unknown): WorkspaceSession | null {
         : 'workspace',
   })) as WorkspaceFile[];
 
-  if (files.length === 0 && collections.length === 0) return null;
+  if (files.length === 0 && collections.length === 0 && obj.version !== 1) return null;
 
   const rawPrefs = (obj.prefs && typeof obj.prefs === 'object' ? obj.prefs : {}) as Partial<SessionPrefs>;
+  const uiTheme: 'light' | 'dark' = rawPrefs.uiTheme === 'dark' ? 'dark' : 'light';
+  const themePreset: UiThemePresetId = isUiThemePresetId(rawPrefs.themePreset)
+    ? rawPrefs.themePreset
+    : uiTheme === 'dark'
+    ? 'obsidian'
+    : 'paper';
+  const accentColor: AccentColorId = isAccentColorId(rawPrefs.accentColor)
+    ? rawPrefs.accentColor
+    : 'teal';
+  const editorFontSize =
+    typeof rawPrefs.editorFontSize === 'number' && Number.isFinite(rawPrefs.editorFontSize)
+      ? Math.min(20, Math.max(11, rawPrefs.editorFontSize))
+      : DEFAULT_SESSION_PREFS.editorFontSize;
+  const editorLineHeight =
+    typeof rawPrefs.editorLineHeight === 'number' && Number.isFinite(rawPrefs.editorLineHeight)
+      ? Math.min(2.0, Math.max(1.25, Number(rawPrefs.editorLineHeight.toFixed(2))))
+      : DEFAULT_SESSION_PREFS.editorLineHeight;
+
   const prefs: SessionPrefs = {
-    uiTheme: rawPrefs.uiTheme === 'dark' ? 'dark' : 'light',
+    uiTheme,
+    themePreset,
+    accentColor,
     diagramTheme:
       rawPrefs.diagramTheme === 'classic' ||
       rawPrefs.diagramTheme === 'blueprint' ||
@@ -108,6 +148,11 @@ function normalizeSession(raw: unknown): WorkspaceSession | null {
     showGrid: typeof rawPrefs.showGrid === 'boolean' ? rawPrefs.showGrid : true,
     transparentBg: typeof rawPrefs.transparentBg === 'boolean' ? rawPrefs.transparentBg : false,
     sidebarOpen: typeof rawPrefs.sidebarOpen === 'boolean' ? rawPrefs.sidebarOpen : true,
+    editorFontSize,
+    editorLineHeight,
+    wordWrap: typeof rawPrefs.wordWrap === 'boolean' ? rawPrefs.wordWrap : false,
+    showLineNumbers: typeof rawPrefs.showLineNumbers === 'boolean' ? rawPrefs.showLineNumbers : true,
+    tabSize: rawPrefs.tabSize === 4 ? 4 : 2,
   };
 
   const viewMode: SessionViewMode =
@@ -229,6 +274,31 @@ export function loadSessionBackup(storage?: StorageLike | null): WorkspaceSessio
     return normalizeSession(JSON.parse(raw));
   } catch {
     return null;
+  }
+}
+
+export function clearBackupStorage(storage?: StorageLike | null): void {
+  const store = storage ?? getDefaultStorage();
+  if (!store) return;
+  try {
+    store.removeItem(BACKUP_STORAGE_KEY);
+  } catch {
+    // Ignore storage removal errors
+  }
+}
+
+export function clearAllSessionStorage(storage?: StorageLike | null): void {
+  const store = storage ?? getDefaultStorage();
+  if (!store) return;
+  try {
+    store.removeItem(SESSION_STORAGE_KEY);
+    store.removeItem(BACKUP_STORAGE_KEY);
+    store.removeItem(LEGACY_KEYS.files);
+    store.removeItem(LEGACY_KEYS.collections);
+    store.removeItem(LEGACY_KEYS.active);
+    store.removeItem(LEGACY_KEYS.prefs);
+  } catch {
+    // Ignore storage removal errors
   }
 }
 
