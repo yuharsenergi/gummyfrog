@@ -254,4 +254,34 @@ test('empty v1 session still persists user theme and accent preferences', () => 
   assert.equal(loaded.files.length, 0);
   assert.equal(loaded.prefs.themePreset, 'forest');
   assert.equal(loaded.prefs.accentColor, 'emerald');
+  assert.equal(loaded.prefs.splitOrientation, 'horizontal');
+});
+
+test('splitOrientation saves vertical and falls back to horizontal on invalid values', () => {
+  const store = createMemoryStorage();
+  saveWorkspaceSession(
+    {
+      collections: [],
+      files: [],
+      activeFileId: '',
+      viewMode: 'split',
+      prefs: { ...DEFAULT_SESSION_PREFS, splitOrientation: 'vertical' },
+    },
+    store
+  );
+  assert.equal(loadWorkspaceSession(store)?.prefs.splitOrientation, 'vertical');
+
+  store.setItem(
+    SESSION_STORAGE_KEY,
+    JSON.stringify({
+      version: 1,
+      savedAt: 1000,
+      collections: [],
+      files: [],
+      activeFileId: '',
+      viewMode: 'split',
+      prefs: { splitOrientation: 'diagonal' },
+    })
+  );
+  assert.equal(loadWorkspaceSession(store)?.prefs.splitOrientation, 'horizontal');
 });

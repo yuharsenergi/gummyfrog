@@ -2,14 +2,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
+  Columns2,
   Copy,
   Grid3X3,
   Maximize2,
   Minus,
   Plus,
   RotateCcw,
+  Rows2,
 } from 'lucide-react';
 import type { DiagramKind, RenderResult } from '../types/plantuml';
+import type { SplitOrientation } from '../utils/sessionStorage';
 
 interface PreviewCanvasProps {
   result: RenderResult;
@@ -19,6 +22,8 @@ interface PreviewCanvasProps {
   onToggleTransparentBg: () => void;
   onJumpToLine: (line: number) => void;
   isDarkUi: boolean;
+  splitOrientation?: SplitOrientation;
+  onChangeSplitOrientation?: (next: SplitOrientation) => void;
 }
 
 const KIND_LABELS: Record<DiagramKind, string> = {
@@ -45,6 +50,8 @@ export function PreviewCanvas({
   onToggleTransparentBg,
   onJumpToLine,
   isDarkUi,
+  splitOrientation = 'horizontal',
+  onChangeSplitOrientation,
 }: PreviewCanvasProps) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(1);
@@ -334,9 +341,51 @@ export function PreviewCanvas({
           <span aria-hidden="true" className="hidden sm:inline">·</span>
           <span className="hidden sm:inline">Drag to pan · Scroll to zoom</span>
         </div>
-        <span className="whitespace-nowrap shrink-0">
-          {diagCount === 0 ? 'Valid syntax' : `${diagCount} ${diagCount === 1 ? 'warning' : 'warnings'}`}
-        </span>
+        <div className="flex items-center gap-2.5 shrink-0">
+          <span className="whitespace-nowrap">
+            {diagCount === 0 ? 'Valid syntax' : `${diagCount} ${diagCount === 1 ? 'warning' : 'warnings'}`}
+          </span>
+
+          {onChangeSplitOrientation && (
+            <>
+              <span aria-hidden="true" className="hidden md:block h-3.5 w-px bg-slate-200 dark:bg-slate-700" />
+              <div
+                role="group"
+                aria-label="Split layout orientation"
+                className="hidden md:inline-flex items-center p-0.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80"
+              >
+                <button
+                  type="button"
+                  onClick={() => onChangeSplitOrientation('horizontal')}
+                  aria-pressed={splitOrientation === 'horizontal'}
+                  aria-label="Side by side layout"
+                  title="Side by side (Editor left, Preview right)"
+                  className={`p-1 rounded transition-colors cursor-pointer ${
+                    splitOrientation === 'horizontal'
+                      ? 'bg-white dark:bg-slate-900 text-teal-700 dark:text-teal-400 shadow-xs'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                  }`}
+                >
+                  <Columns2 className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeSplitOrientation('vertical')}
+                  aria-pressed={splitOrientation === 'vertical'}
+                  aria-label="Top and bottom layout"
+                  title="Top & bottom (Editor top, Preview bottom)"
+                  className={`p-1 rounded transition-colors cursor-pointer ${
+                    splitOrientation === 'vertical'
+                      ? 'bg-white dark:bg-slate-900 text-teal-700 dark:text-teal-400 shadow-xs'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                  }`}
+                >
+                  <Rows2 className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

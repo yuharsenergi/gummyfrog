@@ -63,6 +63,7 @@ import {
   saveWorkspaceSession,
   type SessionPrefs,
   type SessionViewMode,
+  type SplitOrientation,
   type WorkspaceSession,
 } from './utils/sessionStorage';
 import { applyUiThemeToRoot, getUiThemePreset } from './utils/uiThemes';
@@ -314,6 +315,11 @@ Service --> User : Response
 
   const handleUpdatePrefs = useCallback((patch: Partial<SessionPrefs>) => {
     setPrefs((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const handleChangeSplitOrientation = useCallback((next: SplitOrientation) => {
+    setPrefs((prev) => ({ ...prev, splitOrientation: next }));
+    setViewMode((prev) => (prev === 'split' ? prev : 'split'));
   }, []);
 
   const handleResetThemeDefaults = useCallback(() => {
@@ -1151,77 +1157,90 @@ Service --> User : Response
           </div>
         )}
 
-        {/* Editor Pane */}
-        <section
-          aria-label="PlantUML code editor"
-          className={`${
-            mobileTab === 'editor' ? 'flex flex-1' : 'hidden'
-          } ${
-            viewMode === 'preview'
-              ? 'md:hidden'
-              : viewMode === 'editor'
-              ? 'md:flex md:flex-1'
-              : 'md:flex md:flex-none md:w-[40%] lg:w-[39%] xl:w-[41%]'
-          } flex-col min-w-0 h-full border-r border-slate-200 dark:border-slate-800`}
+        {/* Editor + Preview Split Area (Desktop: left/right or top/bottom) */}
+        <div
+          data-testid="workbench-split"
+          data-orientation={prefs.splitOrientation}
+          className={`flex-1 min-w-0 min-h-0 flex ${
+            prefs.splitOrientation === 'vertical' ? 'md:flex-col' : 'md:flex-row'
+          } flex-row overflow-hidden`}
         >
-          {activeFile ? (
-            <CodeEditor
-              value={activeFile.content}
-              onChange={updateActiveContent}
-              onSave={handleSave}
-              diagnostics={renderResult.diagnostics}
-              focusLine={focusLine}
-              onFocusLineHandled={() => setFocusLine(null)}
-              fontSize={prefs.editorFontSize}
-              lineHeight={prefs.editorLineHeight}
-              wordWrap={prefs.wordWrap}
-              showLineNumbers={prefs.showLineNumbers}
-              tabSize={prefs.tabSize}
-            />
-          ) : (
-            <div className="flex-1 flex flex-col items-center justify-center p-6 text-center bg-white dark:bg-slate-900">
-              <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
-                No active file
-              </p>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Create a new file or load a .puml file from your local directory.
-              </p>
-              <button
-                type="button"
-                onClick={() => handleCreateFile()}
-                className="mt-4 px-4 py-2 text-xs font-semibold rounded-md bg-teal-700 hover:bg-teal-800 text-white transition-colors cursor-pointer"
-              >
-                Create New File
-              </button>
-            </div>
-          )}
-        </section>
+          {/* Editor Pane */}
+          <section
+            aria-label="PlantUML code editor"
+            className={`${
+              mobileTab === 'editor' ? 'flex flex-1' : 'hidden'
+            } ${
+              viewMode === 'preview'
+                ? 'md:hidden'
+                : viewMode === 'editor'
+                ? 'md:flex md:flex-1 md:h-full md:w-full'
+                : prefs.splitOrientation === 'vertical'
+                ? 'md:flex md:flex-none md:w-full md:h-[46%] md:border-r-0 md:border-b'
+                : 'md:flex md:flex-none md:h-full md:w-[40%] lg:w-[39%] xl:w-[41%] md:border-b-0 md:border-r'
+            } flex-col min-w-0 min-h-0 border-slate-200 dark:border-slate-800`}
+          >
+            {activeFile ? (
+              <CodeEditor
+                value={activeFile.content}
+                onChange={updateActiveContent}
+                onSave={handleSave}
+                diagnostics={renderResult.diagnostics}
+                focusLine={focusLine}
+                onFocusLineHandled={() => setFocusLine(null)}
+                fontSize={prefs.editorFontSize}
+                lineHeight={prefs.editorLineHeight}
+                wordWrap={prefs.wordWrap}
+                showLineNumbers={prefs.showLineNumbers}
+                tabSize={prefs.tabSize}
+              />
+            ) : (
+              <div className="flex-1 flex flex-col items-center justify-center p-6 text-center bg-white dark:bg-slate-900">
+                <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
+                  No active file
+                </p>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  Create a new file or load a .puml file from your local directory.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => handleCreateFile()}
+                  className="mt-4 px-4 py-2 text-xs font-semibold rounded-md bg-teal-700 hover:bg-teal-800 text-white transition-colors cursor-pointer"
+                >
+                  Create New File
+                </button>
+              </div>
+            )}
+          </section>
 
-        {/* Preview Pane */}
-        <section
-          aria-label="SVG diagram preview"
-          className={`${
-            mobileTab === 'preview' ? 'flex flex-1' : 'hidden'
-          } ${
-            viewMode === 'editor' ? 'md:hidden' : 'md:flex md:flex-1'
-          } flex-col min-w-0 h-full`}
-        >
-          <PreviewCanvas
-            result={renderResult}
-            showGrid={prefs.showGrid}
-            onToggleGrid={() => setPrefs((p) => ({ ...p, showGrid: !p.showGrid }))}
-            transparentBg={prefs.transparentBg}
-            onToggleTransparentBg={() =>
-              setPrefs((p) => ({ ...p, transparentBg: !p.transparentBg }))
-            }
-            onJumpToLine={(line) => {
-              setFocusLine(line);
-              if (viewMode === 'preview') setViewMode('split');
-              setMobileTab('editor');
-            }}
-            isDarkUi={isDarkUi}
-          />
-        </section>
+          {/* Preview Pane */}
+          <section
+            aria-label="SVG diagram preview"
+            className={`${
+              mobileTab === 'preview' ? 'flex flex-1' : 'hidden'
+            } ${
+              viewMode === 'editor' ? 'md:hidden' : 'md:flex md:flex-1'
+            } flex-col min-w-0 min-h-0`}
+          >
+            <PreviewCanvas
+              result={renderResult}
+              showGrid={prefs.showGrid}
+              onToggleGrid={() => setPrefs((p) => ({ ...p, showGrid: !p.showGrid }))}
+              transparentBg={prefs.transparentBg}
+              onToggleTransparentBg={() =>
+                setPrefs((p) => ({ ...p, transparentBg: !p.transparentBg }))
+              }
+              onJumpToLine={(line) => {
+                setFocusLine(line);
+                if (viewMode === 'preview') setViewMode('split');
+                setMobileTab('editor');
+              }}
+              isDarkUi={isDarkUi}
+              splitOrientation={prefs.splitOrientation}
+              onChangeSplitOrientation={handleChangeSplitOrientation}
+            />
+          </section>
+        </div>
       </main>
 
       {/* Non-blocking Action Toast */}

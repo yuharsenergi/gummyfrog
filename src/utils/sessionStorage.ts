@@ -18,6 +18,7 @@ const LEGACY_KEYS = {
 } as const;
 
 export type SessionViewMode = 'split' | 'editor' | 'preview';
+export type SplitOrientation = 'horizontal' | 'vertical';
 
 export interface SessionPrefs {
   uiTheme: 'light' | 'dark';
@@ -28,6 +29,7 @@ export interface SessionPrefs {
   showGrid: boolean;
   transparentBg: boolean;
   sidebarOpen: boolean;
+  splitOrientation: SplitOrientation;
   editorFontSize: number;
   editorLineHeight: number;
   wordWrap: boolean;
@@ -60,6 +62,7 @@ export const DEFAULT_SESSION_PREFS: SessionPrefs = {
   showGrid: true,
   transparentBg: false,
   sidebarOpen: true,
+  splitOrientation: 'horizontal',
   editorFontSize: 13,
   editorLineHeight: 1.65,
   wordWrap: false,
@@ -148,6 +151,7 @@ function normalizeSession(raw: unknown): WorkspaceSession | null {
     showGrid: typeof rawPrefs.showGrid === 'boolean' ? rawPrefs.showGrid : true,
     transparentBg: typeof rawPrefs.transparentBg === 'boolean' ? rawPrefs.transparentBg : false,
     sidebarOpen: typeof rawPrefs.sidebarOpen === 'boolean' ? rawPrefs.sidebarOpen : true,
+    splitOrientation: rawPrefs.splitOrientation === 'vertical' ? 'vertical' : 'horizontal',
     editorFontSize,
     editorLineHeight,
     wordWrap: typeof rawPrefs.wordWrap === 'boolean' ? rawPrefs.wordWrap : false,
